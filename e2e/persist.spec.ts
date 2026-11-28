@@ -47,6 +47,10 @@ test('通常タブ：再読み込みで原稿・読書位置・赤入れ・設�
   await page.reload();
   await page.waitForFunction(() => !!(window as unknown as { __reader?: unknown }).__reader);
   expect((await currentLocation(page)).pos).toEqual(before.pos);
+  // ハイライトは表示中のページと前後 1 ページの分だけ登録する。2 ページ戻ると描かれる。
+  expect((await highlightSizes(page))['ann-question']).toBe(0);
+  await page.getByRole('button', { name: '前へ' }).click();
+  await page.getByRole('button', { name: '前へ' }).click();
   expect((await highlightSizes(page))['ann-question']).toBe(1);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: '一覧' }).click();
