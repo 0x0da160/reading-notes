@@ -19,8 +19,9 @@ interface Props {
 }
 
 export function AnnotationList({ open, items, selectedId, onClose, onJump, onEdit, onDelete, onReassign, footer, status, unbacked }: Props) {
-  const placed = items.filter((a) => a.range);
-  const unresolved = items.filter((a) => !a.range);
+  // 閉じている間は行を作らない（ページ送りのたびに全件を描き直さない）
+  const placed = open ? items.filter((a) => a.range) : [];
+  const unresolved = open ? items.filter((a) => !a.range) : [];
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

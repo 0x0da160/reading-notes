@@ -3,7 +3,7 @@ import { chapterLabel, createAnnotation, makeDraft, sortAnnotations, type Draft 
 import { Check, ChevronLeft, ChevronRight, FolderOpen, Highlighter, ListTree, MessageSquareText, MoveHorizontal, Settings, X } from 'lucide-react';
 import { IconButton, IconLabel } from './ui/IconButton';
 import { APP_VERSION } from './version';
-import { annotationsAt, highlightSupported, paintAnnotations, paintPreview } from './annot/highlights';
+import { HighlightPainter, highlightSupported } from './annot/highlights';
 import { AnnotationPeek } from './ui/AnnotationPeek';
 import type { Annotation, AnnotationKind } from './annot/types';
 import { LoadError } from './limits';
@@ -111,7 +111,22 @@ export function App() {
   const target = (id: string | null) => (id ? (annotations.find((a) => a.id === id) ?? null) : null);
 
   // ハイライト（§4.2, §6.1）
-  useEffect(() => paintAnnotations(engine, annotations, settings.hideHighlights), [engine, annotations, settings.hideHighlights]);
+  // 描画係はリーダーごとに一つ。ページ送りでは表示窓の範囲だけを入れ直す
+  const [painter, setPainter] = useState<HighlightPainter | null>(null);
+  const paintInput = useRef({ annotations, hidden: settings.hideHighlights });
+  paintInput.current = { annotations, hidden: settings.hideHighlights };
+  useEffect(() => {
+    if (!engine) return;
+    const p = new HighlightPainter(engine);
+    // 開いた直後から描く（次の描画を待たない）
+    p.setAnnotations(paintInput.current.annotations, paintInput.current.hidden);
+    setPainter(p);
+    return () => {
+      p.destroy();
+      setPainter(null);
+    };
+  }, [engine]);
+  useEffect(() => painter?.setAnnotations(annotations, settings.hideHighlights), [painter, annotations, settings.hideHighlights]);
   useEffect(() => {
     let r: LogicalRange | null = null;
     if (mode.kind === 'extend') r = mode.startRange;
@@ -119,9 +134,9 @@ export function App() {
     else if (mode.kind === 'preview') r = target(mode.id)?.range ?? null;
     else if (mode.kind === 'reassign-preview') r = mode.range;
     else if (reassignConfirm) r = reassignConfirm.range;
-    paintPreview(engine, r);
+    painter?.setPreview(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, mode, annotations, reassignConfirm]);
+  }, [painter, mode, annotations, reassignConfirm]);
   useEffect(() => engine?.freezeLayout(mode.kind === 'edit'), [engine, mode.kind]);
 
   // 本文の選択状態（選択の操作は本文外の下部バーに出す）
@@ -349,8 +364,8 @@ export function App() {
   };
   // 本文のハイライトをタップしたら、その赤入れを見せる（ページ送りしない）
   const onTapText = (x: number, y: number): boolean => {
-    if (!engine || mode.kind !== 'read' || settings.hideHighlights || !highlightSupported) return false;
-    const hits = annotationsAt(engine, annotations, x, y);
+    if (!painter || mode.kind !== 'read' || settings.hideHighlights || !highlightSupported) return false;
+    const hits = painter.annotationsAt(x, y);
     if (!hits.length) return false;
     setPeekIds(hits.map((a) => a.id));
     setDialog('peek');

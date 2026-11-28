@@ -144,6 +144,50 @@ test('ナビゲーション文書の目次リンクは通信せずに本文内�
   expect(w.requests.length).toBe(before);
 });
 
+test('題名・章見出し・目次の章名は、赤入れのハイライトと同じ傍線や塗りで描かない', async ({ page }) => {
+  await page.goto('./');
+  await openFile(page, SAMPLE_EPUB);
+  const styles = await page.evaluate(() =>
+    [...document.querySelectorAll('.strip h1, .strip h2, .strip h3, .strip .internal-link')].map((el) => {
+      const cs = getComputedStyle(el);
+      return { tag: el.tagName, line: cs.textDecorationLine, bg: cs.backgroundColor, border: cs.borderInlineEndStyle };
+    }),
+  );
+  expect(styles.length).toBeGreaterThan(3);
+  for (const s of styles) {
+    expect(s.line).toBe('none');
+    expect(s.bg).toBe('rgba(0, 0, 0, 0)');
+    expect(s.border).toBe('none');
+  }
+});
+
+test('赤入れが多くても、ハイライトには表示中のページ付近の範囲だけを登録する', async ({ page }) => {
+  await page.goto('./');
+  await openFile(page, SAMPLE_EPUB);
+  await page.getByRole('button', { name: '目次' }).click();
+  await page.getByRole('button', { name: '第二章　数える者' }).click();
+  // 各ページに 1 件ずつ赤入れを付けながら 6 ページ進む
+  for (let i = 0; i < 6; i++) {
+    await page.evaluate(() => {
+      const e = (window as unknown as { __reader: { list: { segments: { node: Text; start: number; end: number }[] }[]; current: { si: number }; pageLocation(): { pos: { offset: number } } } }).__reader;
+      const rs = e.list[e.current.si]!;
+      const base = e.pageLocation().pos.offset;
+      const s = rs.segments.find((x) => x.end >= base + 6 && x.start <= base + 2)!;
+      document.getSelection()!.setBaseAndExtent(s.node, base + 2 - s.start, s.node, base + 6 - s.start);
+    });
+    await page.getByRole('button', { name: '赤入れ', exact: true }).click();
+    await page.getByRole('button', { name: '保存' }).click();
+    await page.getByRole('button', { name: '次へ' }).click();
+  }
+  // 6 件のうち、登録されているのは前後のページの分だけ
+  const size = async () =>
+    page.evaluate(() => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get('ann-question')!.size);
+  expect(await size()).toBeLessThanOrEqual(2);
+  expect(await size()).toBeGreaterThanOrEqual(1);
+  await page.getByRole('button', { name: '一覧' }).click();
+  await expect(page.locator('.ann-item')).toHaveCount(6);
+});
+
 test('ダイアログは Esc で閉じ、呼び出し元にフォーカスが戻る', async ({ page }) => {
   await page.goto('./');
   const settings = page.getByRole('button', { name: '設定' });

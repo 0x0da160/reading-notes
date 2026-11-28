@@ -118,7 +118,11 @@ button, input, select, textarea { font: inherit; font-size: max(16px, 1em); colo
 .strip rt { font-size: 0.5em; }
 .strip .tcy { text-combine-upright: all; -webkit-text-combine: horizontal; }
 .strip code { font-family: inherit; }
-.strip .internal-link { text-decoration: underline; text-decoration-color: var(--accent); cursor: pointer; }
+/* 見出しと本文中リンク（目次の章名など）は、赤入れのハイライトと見分けがつくよう塗り・傍線を使わない。
+   傍線と塗りは赤入れ専用の表現にする。リンクは文字色と、タップしやすい余白だけで示す。 */
+.strip h1, .strip h2, .strip h3, .strip h4, .strip h5, .strip h6 { text-decoration: none; background: none; color: var(--text); }
+.strip .internal-link { color: var(--accent); text-decoration: none; cursor: pointer; border-radius: 2px; }
+.strip .internal-link:active { background: color-mix(in oklch, var(--accent) 12%, transparent); }
 .strip .img { display: inline-block; text-indent: 0; vertical-align: top; }
 .strip .img img {
   display: block;
